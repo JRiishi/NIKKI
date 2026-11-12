@@ -76,7 +76,8 @@ flowchart TD
     A[👨‍💻 Developer / CLI / IDE] --> B[🚪 Request Gateway<br/>validation · sessions · intent]
     B --> C[🎛️ Agent Orchestrator<br/>goal loop · FSM · tracing]
     C --> D[🧠 Smart Planner<br/>Qwen 3.5 9B → Dependency DAG]
-    D --> E{⚡ LAYA ENGINE<br/>System 1 triage ~29ms}
+    D --> D2[🧪 Test & Quality Architect<br/>Quality aspects · boundary conditions · test cases]
+    D2 --> E{⚡ LAYA ENGINE<br/>System 1 triage ~29ms}
     E -->|mechanical| F[🤖 Deterministic Worker<br/>ZERO LLM · tests · git · AST]
     E -->|light| G[🏃 Fast Worker<br/>Qwen 3.5 2B]
     E -->|heavy| H[🧑‍💻 Coder Worker<br/>Qwen 3.5 9B · ReAct]
@@ -109,6 +110,10 @@ flowchart TD
                                      ▼
                             SMART PLANNER — QWEN 9B
                    (Decomposes objectives into dependency DAGs)
+                                     │
+                                     ▼
+                       TEST & QUALITY SPECIFICATION LAYER
+              (Designs quality aspects, boundary conditions & test cases)
                                      │
                                      ▼
                                 LAYA ENGINE
@@ -147,7 +152,7 @@ flowchart TD
 
 ---
 
-## 🧬 THE SEVEN SUBSYSTEMS
+## 🧬 THE EIGHT SUBSYSTEMS
 
 ### 🚪 1. Request Gateway &nbsp;`src/gateway/`
 The bouncer. Sanitizes every input, rejects empty payloads, isolates sessions with **UUID4** identifiers, and classifies intent (`coding` · `debugging` · `testing` · `question` · `refactor`) *before* a single token is generated.
@@ -155,7 +160,10 @@ The bouncer. Sanitizes every input, rejects empty payloads, isolates sessions wi
 ### 🧠 2. Smart Planner &nbsp;`src/planner/`
 Powered by `qwen3.5:9b` (Q4_K_M). Turns vague human goals into a **directed acyclic graph** of atomic subtasks, complete with dependencies, tool categories, and **strict acceptance criteria**. Ships with automatic **JSON schema repair** and **fallback DAG creation**, because LLMs lie about JSON and NIKKI knows it.
 
-### ⚡ 3. Laya System 1 Decision Engine &nbsp;`src/router/`
+### 🧪 3. Test & Quality Specification Layer &nbsp;src/testing/
+The QA architect. Before code synthesis begins, it decomposes the objective into **concrete quality aspects**, **boundary conditions**, **failure modes**, and **test scenarios**. It injects this specification directly into task acceptance criteria and worker prompt contexts, and appends explicit test-verification tasks so code is written defensively from day one.
+
+### ⚡ 4. Laya System 1 Decision Engine &nbsp;`src/router/`
 The reflex arc. A **~850 MB ModernBERT-large** backbone on `cuda:0` makes **non-autoregressive routing decisions in ~29 ms**. No token-by-token generation. Just instant triage.
 
 | Route | What it handles | Cost |
@@ -166,12 +174,12 @@ The reflex arc. A **~850 MB ModernBERT-large** backbone on `cuda:0` makes **non-
 
 🔒 **Confidence gating:** if Laya's confidence drops below **0.60**, it safely escalates to Qwen 9B. It knows what it doesn't know.
 
-### 🦾 4. Specialized Workers &nbsp;`src/workers/`
+### 🦾 5. Specialized Workers &nbsp;`src/workers/`
 - **🤖 DeterministicWorker**: calls tools directly with no LLM overhead. Roughly a **100× speedup** on mechanical tasks.
 - **🏃 FastWorker**: `qwen3.5:2b` for lightweight language ops and parameter structuring.
 - **🧑‍💻 CoderWorker**: `qwen3.5:9b` in an autonomous **ReAct tool-calling loop**. Runs code, reads the traceback, diagnoses the failure, and patches it.
 
-### 🛡️ 5. Tool Registry & Permission Gate &nbsp;`src/tools/`
+### 🛡️ 6. Tool Registry & Permission Gate &nbsp;`src/tools/`
 
 ```
 ┌──────────────────┬──────────────────────────────────────────────┐
@@ -183,7 +191,7 @@ The reflex arc. A **~850 MB ModernBERT-large** backbone on `cuda:0` makes **non-
 - 🚧 **Path isolation**: no traversal outside the project workspace
 - ☠️ **Destructive command blocking**: `rmdir /s /q C:\`, `del /f /s /q *`, `format` and friends are dead on arrival
 
-### 🔬 6. Two-Tier Verification &nbsp;`src/verifier/`
+### 🔬 7. Two-Tier Verification &nbsp;`src/verifier/`
 **Nothing is "done" until it survives both tiers:**
 
 | Tier | Method | Catches |
@@ -191,7 +199,7 @@ The reflex arc. A **~850 MB ModernBERT-large** backbone on `cuda:0` makes **non-
 | **Tier 1** | Deterministic AST validation + automated test execution | Broken syntax, failing tests |
 | **Tier 2** | Qwen 9B inspects the git diff against acceptance criteria | Hallucinated or half-finished implementations |
 
-### 🗄️ 7. Shared Persistent Memory &nbsp;`src/memory/`
+### 🗄️ 8. Shared Persistent Memory &nbsp;`src/memory/`
 Offline SQLite (`.agent_state.db`) with composite primary keys `(session_id, id)`:
 
 - 🧠 **Working Memory**: goals, subtasks, DAG state, agent messages

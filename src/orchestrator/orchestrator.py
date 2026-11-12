@@ -16,6 +16,7 @@ from src.workers.deterministic_worker import DeterministicWorker
 from src.workers.fast_worker import FastWorker
 from src.workers.coder_worker import CoderWorker
 from src.verifier.verification_layer import VerificationLayer, VerificationReport
+from src.testing.test_designer import TestDesigner, TestSpecification
 
 class OrchestrationResult(BaseModel):
     session_id: str
@@ -25,6 +26,7 @@ class OrchestrationResult(BaseModel):
     tasks_failed: int
     total_tool_calls: int
     verification: Optional[VerificationReport] = None
+    test_specification: Optional[TestSpecification] = None
     final_response: str = ""
     elapsed_seconds: float = 0.0
 
@@ -46,6 +48,7 @@ class AgentOrchestrator:
         self.db = db or StateDatabase()
         self.gateway = RequestGateway()
         self.planner = SmartPlanner(self.service)
+        self.test_designer = TestDesigner(self.service)
         self.router = LayaRouterEngine(self.service)
         self.gate = PermissionGate(mode=autonomy_mode)
         self.max_retries = max_task_retries
@@ -81,6 +84,15 @@ class AgentOrchestrator:
             project_context=project_context,
             category=validated.inferred_category
         )
+
+        # 5b. Test & Quality Specification Layer (TestDesigner)
+        test_spec: TestSpecification = self.test_designer.design_test_specification(
+            goal=validated.sanitized_prompt,
+            task_nodes=task_nodes,
+            project_context=project_context
+        )
+        task_nodes = self.test_designer.enrich_tasks(task_nodes, test_spec)
+        wm.test_specification = test_spec.format_context_block()
         wm.set_task_graph(task_nodes)
 
         # 6. Execution Loop (FSM)
@@ -139,7 +151,8 @@ class AgentOrchestrator:
         verif_report = verifier.verify_execution(
             goal=validated.sanitized_prompt,
             task_summary=task_summary,
-            acceptance_criteria="Working implementation satisfying user prompt."
+            acceptance_criteria="Working implementation satisfying user prompt and quality specifications.",
+            test_spec_summary=test_spec.format_context_block()
         )
 
         overall_status = "COMPLETED" if (len(failed_tasks) == 0 and verif_report.passed) else "FAILED"
@@ -148,10 +161,16 @@ class AgentOrchestrator:
         elapsed = time.perf_counter() - t_start
 
         files_str = ", ".join(f"`{f}`" for f in verif_report.files_inspected) if verif_report.files_inspected else "None"
+        aspects_str = ", ".join(a.name for a in test_spec.quality_aspects[:3])
+        tc_names = [tc.name for tc in test_spec.test_cases[:3]]
+        tc_str = f"{len(test_spec.test_cases)} ({', '.join(tc_names)}...)" if tc_names else f"{len(test_spec.test_cases)}"
+
         final_response = (
             f"### Execution Summary for Session [{sid}]\n"
             f"- **Status:** {overall_status}\n"
             f"- **Goal:** {validated.sanitized_prompt}\n"
+            f"- **Quality Aspects Formulated:** {len(test_spec.quality_aspects)} ({aspects_str})\n"
+            f"- **Test Cases Designed:** {tc_str}\n"
             f"- **Tasks Completed:** {len(completed_tasks)}/{len(wm.tasks)}\n"
             f"- **Files Created / Verified:** {files_str}\n"
             f"- **Tool Invocations:** {total_tool_calls}\n"
@@ -168,6 +187,7 @@ class AgentOrchestrator:
             tasks_failed=len(failed_tasks),
             total_tool_calls=total_tool_calls,
             verification=verif_report,
+            test_specification=test_spec,
             final_response=final_response,
             elapsed_seconds=round(elapsed, 2)
         )

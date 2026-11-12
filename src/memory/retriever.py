@@ -59,7 +59,14 @@ class ContextRetriever:
             sections.append("\n## PROJECT CONVENTIONS & ARCHITECTURE:")
             sections.append(pm_summary)
 
-        # 4. Recent Execution Traces & Errors
+        # 4. Quality Aspects & Test Specification (Must be covered in code)
+        task_test_spec = task.inputs.get("test_spec")
+        if task_test_spec:
+            sections.append(f"\n## QUALITY & TEST SPECIFICATION (Must be covered while building):\n{task_test_spec}")
+        elif getattr(self.wm, "test_specification", None):
+            sections.append(f"\n## QUALITY & TEST SPECIFICATION (Must be covered while building):\n{self.wm.test_specification}")
+
+        # 5. Recent Execution Traces & Errors
         recent_traces = self.eh.get_summary_context(limit=4)
         if recent_traces:
             sections.append("\n## EXECUTION HISTORY:")

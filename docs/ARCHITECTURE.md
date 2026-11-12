@@ -33,10 +33,11 @@ flowchart TD
         CR --> EH
     end
 
-    subgraph Planning ["2. Strategic Planning"]
+    subgraph Planning ["2. Strategic Planning and Test Specification"]
         RG --> AO[AgentOrchestrator: State Machine Lifecycle Owner]
         AO --> SP[SmartPlanner: Qwen 9B Task Decomposition into DAG]
-        SP --> WM
+        SP --> TD[TestDesigner: Quality Aspects, Edge Cases and Test Scenarios]
+        TD --> WM
     end
 
     subgraph Routing ["3. System 1 Neural Dispatch"]

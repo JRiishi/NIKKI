@@ -15,12 +15,13 @@ class VerificationReport(BaseModel):
     files_inspected: List[str] = []
 
 REVIEWER_SYSTEM_PROMPT = """You are the Senior Code Reviewer and Quality Gate for an Autonomous Coding Agent.
-Your job is to rigorously review the changes made by the agent against the user's objective and task criteria.
+Your job is to rigorously review the changes made by the agent against the user's objective, task criteria, and designed quality & test specifications.
 
 Verify:
 1. Does the code fulfill the functional requirements?
 2. Are there logic bugs, concurrency flaws, or unhandled exceptions?
 3. Is code clean and syntactically correct?
+4. Are critical quality aspects, edge cases, and boundary conditions defensively handled?
 
 Respond with a JSON object matching this schema:
 {
@@ -55,7 +56,8 @@ class VerificationLayer:
         goal: str,
         task_summary: str,
         acceptance_criteria: str = "",
-        test_target: Optional[str] = None
+        test_target: Optional[str] = None,
+        test_spec_summary: str = ""
     ) -> VerificationReport:
         # 1. Deterministic Check: Run tests if available
         test_output = ""
@@ -137,6 +139,7 @@ class VerificationLayer:
             diff_text = "No file modifications or diffs detected."
 
         # 3. Cognitive Review with Qwen 9B
+        quality_section = f"\nDesigned Quality & Test Specifications:\n{test_spec_summary[:2000]}\n" if test_spec_summary else ""
         review_prompt = f"""User Objective:
 {goal}
 
@@ -145,7 +148,7 @@ Task Summary:
 
 Acceptance Criteria:
 {acceptance_criteria or 'Working solution with clean code.'}
-
+{quality_section}
 Code Diff / Modified Files:
 ```
 {diff_text[:8000]}

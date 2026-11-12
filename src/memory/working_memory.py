@@ -51,6 +51,7 @@ class WorkingMemory:
         self.goal: str = ""
         self.tasks: Dict[str, TaskNode] = {}
         self.active_task_id: Optional[str] = None
+        self.test_specification: Optional[str] = None
 
     def initialize_session(self, goal: str, metadata: Optional[Dict[str, Any]] = None) -> None:
         self.goal = goal

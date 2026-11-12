@@ -45,7 +45,8 @@ RULES:
 3. write_file automatically creates all parent directories; you never need to run mkdir.
 4. Write complete files directly to their target relative paths (e.g. "tik_tak_toe/app.py").
 5. Use standard imports compatible with direct script execution (e.g. 'from board import Board' or 'import sys, os; sys.path.insert(0, ...)') rather than relative package imports ('from .board import ...') so files can be run directly with python.
-6. Once changes are made, respond with "action": "finish".
+6. Defensively satisfy all Quality Aspects & Test Specifications in context: handle boundary conditions, edge cases, and input validation while implementing.
+7. Once changes are made, respond with "action": "finish".
 """
 
 class CoderWorker(BaseWorker):
