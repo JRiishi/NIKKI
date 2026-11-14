@@ -75,3 +75,4 @@ test_*.py
 scratch/
 tmp/
 tictactoe_cli/
+love-valley/
