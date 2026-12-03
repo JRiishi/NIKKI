@@ -1,3 +1,5 @@
+import hashlib
+import re
 import sqlite3
 import os
 import json
@@ -8,6 +10,20 @@ from config.settings import BASE_DIR
 
 DEFAULT_DB_PATH = BASE_DIR / ".agent_state.db"
 
+
+def get_workspace_db_path(workspace: Optional[Path] = None) -> Path:
+    """
+    Compute an isolated SQLite state database path per workspace under ~/.nikki/workspaces/
+    so NIKKI can run cleanly in any folder without leaving DB files in user projects or mixing memory.
+    """
+    ws = (workspace or Path.cwd()).resolve()
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", ws.name).strip("_") or "workspace"
+    digest = hashlib.sha1(str(ws).lower().encode("utf-8")).hexdigest()[:10]
+    db_dir = Path.home() / ".nikki" / "workspaces"
+    db_dir.mkdir(parents=True, exist_ok=True)
+    return db_dir / f"{slug}_{digest}.db"
+
+
 class StateDatabase:
     """
     SQLite backing store for session state, task DAGs, project memory, and execution history.
@@ -15,7 +31,9 @@ class StateDatabase:
     """
 
     def __init__(self, db_path: Optional[Path] = None):
-        self.db_path = str(db_path or DEFAULT_DB_PATH)
+        target = Path(db_path) if db_path is not None else get_workspace_db_path()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        self.db_path = str(target)
         self._init_schema()
 
     @contextmanager

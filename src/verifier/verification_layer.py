@@ -14,29 +14,30 @@ class VerificationReport(BaseModel):
     suggested_fix: Optional[str] = None
     files_inspected: List[str] = []
 
-REVIEWER_SYSTEM_PROMPT = """You are the Senior Code Reviewer and Quality Gate for an Autonomous Coding Agent.
-Your job is to rigorously review the changes made by the agent against the user's objective, task criteria, and designed quality & test specifications.
+REVIEWER_SYSTEM_PROMPT = """You are the Principal Code Reviewer and Quality Gate for an Autonomous Coding Agent.
+Your mission is to perform an adversarial, rigorous code review of changes made against the developer's objective, task acceptance criteria, and quality specifications.
 
-Verify:
-1. Does the code fulfill the functional requirements?
-2. Are there logic bugs, concurrency flaws, or unhandled exceptions?
-3. Is code clean and syntactically correct?
-4. Are critical quality aspects, edge cases, and boundary conditions defensively handled?
+REVIEW CHECKLIST:
+1. Functional Completeness: Does the code fulfill the functional requirements end-to-end without placeholders, TODOs, or missing logic?
+2. Defensive Resilience: Are boundary limits, invalid inputs (None, negative numbers, empty strings), and exceptions defensively guarded?
+3. Execution & Import Integrity: Are module imports clean and runnable directly via Python CLI without ModuleNotFoundError?
+4. Test Alignment: Do unit tests adequately cover both the happy paths and critical edge cases?
 
-Respond with a JSON object matching this schema:
+Respond with ONLY a valid JSON object matching this schema:
+If all checks pass cleanly:
 {
   "passed": true,
   "score": 0.95,
-  "feedback": "Code cleanly implements the requested feature and passes tests.",
+  "feedback": "Code cleanly implements the requested feature, handles boundary cases, and passes all tests.",
   "suggested_fix": null
 }
 
-If any critical requirement is unmet or broken:
+If any critical requirement, edge case, or execution invariant is unmet or broken:
 {
   "passed": false,
   "score": 0.3,
-  "feedback": "Missing error handling for null input on line 42.",
-  "suggested_fix": "Add 'if not data: return False' before accessing attributes."
+  "feedback": "Specific failure explanation identifying the exact file, line, or unhandled case.",
+  "suggested_fix": "Concrete code snippet or action to rectify the defect."
 }
 """
 
@@ -75,13 +76,17 @@ class VerificationLayer:
                 )
             test_output = f"Test suite output: {test_res.output}"
 
-        # 2. Inspect git diff and untracked/modified files
-        diff_res = self.tools.execute("git_diff")
-        diff_text = diff_res.output.get("diff", "") if diff_res.success and diff_res.output else ""
+        # 2. Inspect git diff and untracked/modified files (when inside a git repository)
+        cwd = Path.cwd().resolve()
+        in_git_repo = (cwd / ".git").exists() or any((p / ".git").exists() for p in cwd.parents)
+        diff_text = ""
+        if in_git_repo:
+            diff_res = self.tools.execute("git_diff")
+            diff_text = diff_res.output.get("diff", "") if diff_res.success and diff_res.output else ""
 
         # Collect changed / created files, prioritizing files referenced in the goal or summary
         relevant_files = []
-        skip_patterns = {".pyc", ".db", ".log", "__pycache__", ".venv", "venv", "benchmarks"}
+        skip_patterns = {".pyc", ".db", ".log", "__pycache__", ".venv", "venv", "benchmarks", ".git", "node_modules", ".pytest_cache"}
 
         # (a) Files explicitly mentioned in goal or task summary
         candidates = re.findall(r'[\w\-./\\]+\.[a-zA-Z0-9]+', f"{goal} {task_summary}")
@@ -93,24 +98,25 @@ class VerificationLayer:
                     relevant_files.append(norm)
 
         # (b) Files or directories reported as untracked or modified by git status
-        status_res = self.tools.execute("git_status")
-        if status_res.success and isinstance(status_res.output, dict):
-            for fline in status_res.output.get("files", []):
-                parts = fline.strip().split(None, 1)
-                if len(parts) == 2:
-                    clean_path = parts[1].strip('"').strip("'").rstrip("/\\")
-                    p = Path(clean_path)
-                    if p.exists():
-                        if p.is_dir():
-                            for subfile in p.rglob("*"):
-                                if subfile.is_file() and not any(sp in subfile.parts or subfile.name.endswith(sp) for sp in skip_patterns):
-                                    norm = subfile.as_posix()
-                                    if norm not in relevant_files:
-                                        relevant_files.append(norm)
-                        elif p.is_file() and not any(sp in p.parts or clean_path.endswith(sp) for sp in skip_patterns):
-                            norm = p.as_posix()
-                            if norm not in relevant_files:
-                                relevant_files.append(norm)
+        if in_git_repo:
+            status_res = self.tools.execute("git_status")
+            if status_res.success and isinstance(status_res.output, dict):
+                for fline in status_res.output.get("files", []):
+                    parts = fline.strip().split(None, 1)
+                    if len(parts) == 2:
+                        clean_path = parts[1].strip('"').strip("'").rstrip("/\\")
+                        p = Path(clean_path)
+                        if p.exists():
+                            if p.is_dir():
+                                for subfile in p.rglob("*"):
+                                    if subfile.is_file() and not any(sp in subfile.parts or subfile.name.endswith(sp) for sp in skip_patterns):
+                                        norm = subfile.as_posix()
+                                        if norm not in relevant_files:
+                                            relevant_files.append(norm)
+                            elif p.is_file() and not any(sp in p.parts or clean_path.endswith(sp) for sp in skip_patterns):
+                                norm = p.as_posix()
+                                if norm not in relevant_files:
+                                    relevant_files.append(norm)
 
         # (c) Check any directory names mentioned in goal
         for token in re.findall(r'[a-zA-Z0-9_\-]+', f"{goal} {task_summary}"):
@@ -119,6 +125,18 @@ class VerificationLayer:
                 for subfile in p.rglob("*"):
                     if subfile.is_file() and not any(sp in subfile.parts or subfile.name.endswith(sp) for sp in skip_patterns):
                         norm = subfile.as_posix()
+                        if norm not in relevant_files:
+                            relevant_files.append(norm)
+
+        # (d) Fallback for non-git or new workspace directories: inspect local workspace files
+        if not in_git_repo or not relevant_files:
+            for subfile in cwd.rglob("*"):
+                if len(relevant_files) >= 20:
+                    break
+                if subfile.is_file():
+                    rel = subfile.relative_to(cwd)
+                    if not any(sp in rel.parts or rel.name.endswith(sp) for sp in skip_patterns):
+                        norm = rel.as_posix()
                         if norm not in relevant_files:
                             relevant_files.append(norm)
 
@@ -159,8 +177,9 @@ Code Diff / Modified Files:
 Review these changes and output your JSON verification verdict."""
 
         try:
+            model_key = self.service.get_primary_coding_model()
             resp = self.service.generate_text(
-                model_key="qwen_primary",
+                model_key=model_key,
                 prompt=review_prompt,
                 system=REVIEWER_SYSTEM_PROMPT,
                 temperature=0.1

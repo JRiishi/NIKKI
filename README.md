@@ -1,355 +1,144 @@
 <div align="center">
 
-```
-███╗   ██╗██╗██╗  ██╗██╗  ██╗██╗
-████╗  ██║██║██║ ██╔╝██║ ██╔╝██║
-██╔██╗ ██║██║█████╔╝ █████╔╝ ██║
-██║╚██╗██║██║██╔═██╗ ██╔═██╗ ██║
-██║ ╚████║██║██║  ██╗██║  ██╗██║
-╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝
-```
+<br />
 
-### 🧠 AUTONOMOUS · 🔌 OFFLINE · 🔒 PRIVATE · ⚡ GPU-NATIVE
-## The AI Software Engineer That Never Phones Home
+<img src="assets/nikki-avatar.png" alt="NIKKI — Potato Sprout Coder Mascot" width="170" />
 
-**NIKKI plans. NIKKI routes. NIKKI codes. NIKKI tests. NIKKI fixes its own mistakes.**
-**All on your GPU. Zero cloud. Zero API keys. Zero data leaving your machine.**
+# NIKKI
 
-<br>
+*She reads your folder. She plans the DAG. She writes, tests, and proves it works.*
 
-![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Ollama](https://img.shields.io/badge/Ollama-Local_LLMs-000000?style=for-the-badge&logo=ollama&logoColor=white)
-![Qwen](https://img.shields.io/badge/Qwen_3.5-9B_%7C_2B-6B4EFF?style=for-the-badge)
-![Laya](https://img.shields.io/badge/Laya-System_1_Router-FF4F8B?style=for-the-badge)
-![CUDA](https://img.shields.io/badge/CUDA-RTX_5060_Ti-76B900?style=for-the-badge&logo=nvidia&logoColor=white)
-![Offline](https://img.shields.io/badge/Mode-100%25_OFFLINE-critical?style=for-the-badge)
-![SQLite](https://img.shields.io/badge/Memory-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-5_Suites-success?style=for-the-badge&logo=pytest&logoColor=white)
+<p>
+  <img src="https://img.shields.io/badge/release-v1.3.1-0d1117?style=flat-square&labelColor=161b22&color=E5A952" alt="Release v1.3.1" />
+  <img src="https://img.shields.io/badge/brain-Groq_70B_%7C_Qwen_9B-0d1117?style=flat-square&labelColor=161b22&color=79C0FF" alt="Hybrid Brain" />
+  <img src="https://img.shields.io/badge/router-Laya_~29ms_CUDA-0d1117?style=flat-square&labelColor=161b22&color=7CE38B" alt="Laya Router" />
+  <img src="https://img.shields.io/badge/guards-6_Gravitas_Invariants-0d1117?style=flat-square&labelColor=161b22&color=8B949E" alt="Gravitas Runtime" />
+  <img src="https://img.shields.io/badge/license-MIT-0d1117?style=flat-square&labelColor=161b22&color=30363D" alt="MIT License" />
+</p>
+
+<br />
+
+<img src="assets/hero-card.png" alt="NIKKI 1.3 — Autonomous coding that proves its own work" width="100%" />
+
+<br /><br />
+
+**NIKKI 1.3:** global standalone CLI · per-workspace SQLite memory · 6 Gravitas runtime invariants.  
+~29 ms neural task routing · 63.4 tok/s local Qwen 9B · 300+ tok/s with Groq Cloud.  
+Runs 100% offline on a single GPU, or cloud-accelerated from any directory.
+
+[Quick Start](#quick-start) · [Numbers](#numbers) · [Gravitas Invariants](#before--after) · [Terminal UI](#terminal-ui) · [Architecture](docs/ARCHITECTURE.md)
 
 </div>
 
 ---
 
-## 💀 WHAT IS THIS?
+Most AI coding tools guess, overwrite blindly, and declare victory before running a single test.
 
-Most "AI coding assistants" are a thin wrapper around someone else's server.
+**NIKKI does not.**
 
-**NIKKI is not that.**
-
-NIKKI is a **fully autonomous software engineering agent** with its own brain, its own reflexes, its own hands, and its own internal QA department, running entirely on a single consumer GPU.
-
-You give it a goal. It:
-
-1. 🧩 **Decomposes** it into a dependency DAG of atomic subtasks
-2. ⚡ **Triages** each subtask in **~29 ms** with a non-autoregressive decision engine
-3. 🛠️ **Executes** with a permission-gated toolset (files, terminal, tests, git)
-4. 🔍 **Verifies** with deterministic AST + unit tests, *then* a semantic LLM diff review
-5. 🔁 **Self-corrects**: if verification fails, it retries or replans on its own
-
-> **No cloud. No telemetry. No subscription. Pull the ethernet cable out and it still works.**
+You open a terminal inside any project folder and run `nikki`. She inspects the directory, proposes a structured `PROJECT BLUEPRINT`, waits for your approval, decomposes the work into a dependency DAG, triages every task in **~29 ms** with Convai Laya on CUDA, writes code under **6 Gravitas runtime invariants**, executes tests, and refuses to report `PASS` unless fresh post-mutation evidence proves it.
 
 ---
 
-## 🎬 SEE IT IN ACTION
+## Quick Start
 
-```bash
-$ python cli.py "Create a function in src/math_utils.py that calculates fibonacci numbers and verify it with a unit test."
-```
-
-```
-[GATEWAY]      ✔ Input sanitized · session a3f9…c1 · intent: coding
-[PLANNER]      ✔ Qwen 9B → DAG of 3 subtasks (acceptance criteria attached)
-[LAYA]         ✔ Routed in ~29ms → coder_worker · deterministic · deterministic
-[CODER]        ✔ ReAct loop → writing src/math_utils.py
-[PERMISSION]   ✔ WORKSPACE_WRITE granted · path contained
-[VERIFY T1]    ✔ AST valid · unit tests passing
-[VERIFY T2]    ✔ Semantic diff review passed
-[ORCHESTRATOR] 🏁 GOAL COMPLETE
-```
-
----
-
-## 🏗️ THE ARCHITECTURE (it's a lot)
-
-```mermaid
-flowchart TD
-    A[👨‍💻 Developer / CLI / IDE] --> B[🚪 Request Gateway<br/>validation · sessions · intent]
-    B --> C[🎛️ Agent Orchestrator<br/>goal loop · FSM · tracing]
-    C --> D[🧠 Smart Planner<br/>Qwen 3.5 9B → Dependency DAG]
-    D --> D2[🧪 Test & Quality Architect<br/>Quality aspects · boundary conditions · test cases]
-    D2 --> E{⚡ LAYA ENGINE<br/>System 1 triage ~29ms}
-    E -->|mechanical| F[🤖 Deterministic Worker<br/>ZERO LLM · tests · git · AST]
-    E -->|light| G[🏃 Fast Worker<br/>Qwen 3.5 2B]
-    E -->|heavy| H[🧑‍💻 Coder Worker<br/>Qwen 3.5 9B · ReAct]
-    F --> I[🛡️ Tool Registry + Permission Gate]
-    G --> I
-    H --> I
-    I --> J[💻 Local Execution<br/>files · terminal · tests · git]
-    J --> K[🔬 Two-Tier Verification]
-    K --> L{Completion Check}
-    L -->|❌ FAIL| M[🔁 Retry / Replan]
-    L -->|✅ PASS| N[🏁 Final Result]
-    M --> C
-    N --> C
-```
-
-<details>
-<summary><b>📟 Prefer the raw ASCII version? Click.</b></summary>
-
-```
-                           DEVELOPER / CLI / IDE
-                                     │
-                                     ▼
-                              REQUEST GATEWAY
-                   (Input validation, session management)
-                                     │
-                                     ▼
-                             AGENT ORCHESTRATOR
-                   (Goal loop, state machine, execution tracing)
-                                     │
-                                     ▼
-                            SMART PLANNER — QWEN 9B
-                   (Decomposes objectives into dependency DAGs)
-                                     │
-                                     ▼
-                       TEST & QUALITY SPECIFICATION LAYER
-              (Designs quality aspects, boundary conditions & test cases)
-                                     │
-                                     ▼
-                                LAYA ENGINE
-                   (Fast ~29ms System 1 triage & worker routing)
-                                     │
-         ┌───────────────────────────┼───────────────────────────┐
-         ▼                           ▼                           ▼
- DETERMINISTIC WORKER            FAST WORKER                CODER WORKER
-   (Zero-LLM execution)          (Qwen 3.5 2B)             (Qwen 3.5 9B)
- Tests, Git, AST, Syntax     Fast JSON & extraction     Architecture & Code gen
-         │                           │                           │
-         └───────────────────────────┼───────────────────────────┘
-                                     │
-                                     ▼
-                      TOOL REGISTRY & PERMISSION GATE
-                       (READ_ONLY / WRITE / SYSTEM)
-                                     │
-                                     ▼
-                             LOCAL EXECUTION
-                File read/write/patch │ Terminal │ Tests │ Git
-                                     │
-                                     ▼
-                            VERIFICATION LAYER
-                 Tier 1: Deterministic AST & Unit Tests
-                 Tier 2: Qwen 9B Semantic Review & Diff Analysis
-                                     │
-                                     ▼
-                              COMPLETION CHECK
-                                ╱         ╲
-                              FAIL        PASS
-                               │            │
-                         Retry/Replan   Final Result
-```
-
-</details>
-
----
-
-## 🧬 THE EIGHT SUBSYSTEMS
-
-### 🚪 1. Request Gateway &nbsp;`src/gateway/`
-The bouncer. Sanitizes every input, rejects empty payloads, isolates sessions with **UUID4** identifiers, and classifies intent (`coding` · `debugging` · `testing` · `question` · `refactor`) *before* a single token is generated.
-
-### 🧠 2. Smart Planner &nbsp;`src/planner/`
-Powered by `qwen3.5:9b` (Q4_K_M). Turns vague human goals into a **directed acyclic graph** of atomic subtasks, complete with dependencies, tool categories, and **strict acceptance criteria**. Ships with automatic **JSON schema repair** and **fallback DAG creation**, because LLMs lie about JSON and NIKKI knows it.
-
-### 🧪 3. Test & Quality Specification Layer &nbsp;src/testing/
-The QA architect. Before code synthesis begins, it decomposes the objective into **concrete quality aspects**, **boundary conditions**, **failure modes**, and **test scenarios**. It injects this specification directly into task acceptance criteria and worker prompt contexts, and appends explicit test-verification tasks so code is written defensively from day one.
-
-### ⚡ 4. Laya System 1 Decision Engine &nbsp;`src/router/`
-The reflex arc. A **~850 MB ModernBERT-large** backbone on `cuda:0` makes **non-autoregressive routing decisions in ~29 ms**. No token-by-token generation. Just instant triage.
-
-| Route | What it handles | Cost |
-|---|---|---|
-| `deterministic` | git, test suites, syntax checks, raw file reads | **0 LLM tokens** |
-| `fast_worker` | extraction, classification, short schemas | Qwen 2B |
-| `coder_worker` | code synthesis, multi-turn reasoning, refactors | Qwen 9B |
-
-🔒 **Confidence gating:** if Laya's confidence drops below **0.60**, it safely escalates to Qwen 9B. It knows what it doesn't know.
-
-### 🦾 5. Specialized Workers &nbsp;`src/workers/`
-- **🤖 DeterministicWorker**: calls tools directly with no LLM overhead. Roughly a **100× speedup** on mechanical tasks.
-- **🏃 FastWorker**: `qwen3.5:2b` for lightweight language ops and parameter structuring.
-- **🧑‍💻 CoderWorker**: `qwen3.5:9b` in an autonomous **ReAct tool-calling loop**. Runs code, reads the traceback, diagnoses the failure, and patches it.
-
-### 🛡️ 6. Tool Registry & Permission Gate &nbsp;`src/tools/`
-
-```
-┌──────────────────┬──────────────────────────────────────────────┐
-│ READ_ONLY        │ file read · dir listing · regex · AST search │
-│ WORKSPACE_WRITE  │ file write · atomic line patching            │
-│ SYSTEM_EXEC      │ subprocess · test runner · git               │
-└──────────────────┴──────────────────────────────────────────────┘
-```
-- 🚧 **Path isolation**: no traversal outside the project workspace
-- ☠️ **Destructive command blocking**: `rmdir /s /q C:\`, `del /f /s /q *`, `format` and friends are dead on arrival
-
-### 🔬 7. Two-Tier Verification &nbsp;`src/verifier/`
-**Nothing is "done" until it survives both tiers:**
-
-| Tier | Method | Catches |
-|---|---|---|
-| **Tier 1** | Deterministic AST validation + automated test execution | Broken syntax, failing tests |
-| **Tier 2** | Qwen 9B inspects the git diff against acceptance criteria | Hallucinated or half-finished implementations |
-
-### 🗄️ 8. Shared Persistent Memory &nbsp;`src/memory/`
-Offline SQLite (`.agent_state.db`) with composite primary keys `(session_id, id)`:
-
-- 🧠 **Working Memory**: goals, subtasks, DAG state, agent messages
-- 📚 **Project Memory**: architecture, conventions, file summaries with **SHA-256 staleness detection** that re-indexes changed files automatically
-- 📜 **Execution History**: immutable audit log of every tool call, argument, exit code, and duration
-- 🔎 **Context Retriever**: feeds the planner and workers exactly the history they need
-
----
-
-## 🖥️ HARDWARE & VRAM BUDGET
-
-Built, tested, and verified on:
-
-| Component | Spec |
-|---|---|
-| 🎮 **GPU** | NVIDIA GeForce RTX 5060 Ti · 16 GB VRAM · Blackwell · CUDA 13.4 |
-| 🧮 **CPU** | Intel Core i7-14700K · 20 cores / 28 threads |
-| 💾 **RAM** | 32 GB DDR5 |
-| 📦 **Models** | Dedicated drive `D:\AI_Models` |
-
-### 🧱 Three models. One GPU. Zero swapping.
-
-| Model | Params | Quant | VRAM | Runtime |
-|---|---|---|---|---|
-| `qwen3.5:9b` | 9B | Q4_K_M | ~5.3 GB | Ollama |
-| `qwen3.5:2b` | 2B | Q4_K_M | ~2.1 GB | Ollama |
-| `laya` | 421M | FP16 | ~1.6 GB | PyTorch CUDA |
-| **TOTAL** | | | **~9.0 GB** | **~7.0 GB still free** 😎 |
-
----
-
-## 🚀 LAUNCH SEQUENCE
-
-### 1️⃣ Fire up Ollama
-```powershell
-$env:OLLAMA_MODELS = "D:\AI_Models\Ollama"
-ollama serve
-```
-
-### 2️⃣ Lock it offline
-Your `.env` enforces **total network isolation**:
-```ini
-OFFLINE_MODE=true
-HF_HUB_OFFLINE=1
-TRANSFORMERS_OFFLINE=1
-HF_DATASETS_OFFLINE=1
-OLLAMA_BASE_URL=http://127.0.0.1:11434
-MODEL_STORAGE_DIR=D:\AI_Models
-QWEN_PRIMARY_MODEL=qwen3.5:9b
-QWEN_FAST_MODEL=qwen3.5:2b
-LAYA_MODEL_PATH=D:\AI_Models\Laya\typed-decisions
-```
-
-### 3️⃣ Run the diagnostics dashboard
-```bash
-python cli.py --health
-```
-
-### 4️⃣ Unleash it
-```bash
-# One-shot autonomous goal
-python cli.py "Create a function in src/math_utils.py that calculates fibonacci numbers and verify it with a unit test."
-
-# Interactive mode
-python cli.py
-```
-
----
-
-## 🧪 TEST SUITE
+Install NIKKI once in editable mode to register the global `nikki` command:
 
 ```powershell
-$env:PYTHONPATH = "."
-python -m unittest discover tests
+git clone https://github.com/JRiishi/NIKKI.git
+cd NIKKI
+pip install -e . --no-build-isolation --no-deps
 ```
 
-| Suite | What it proves |
-|---|---|
-| `test_offline_and_adapters.py` | Offline constraints hold · Ollama connects · Laya infers |
-| `test_memory.py` | SQLite persistence · composite keys · SHA-256 staleness · retrieval |
-| `test_tools.py` | Permission tiers · file editing · AST linting · test runner · regex search |
-| `test_routing_and_planner.py` | Laya routing · confidence gating · Qwen 9B DAG planning |
-| `test_end_to_end_agent.py` | **The whole loop**: plan → route → execute → verify → complete |
+Then run `nikki` inside **any directory** on your machine:
 
----
+```bash
+# Start interactive discovery & blueprint studio in the current folder
+cd path/to/your/project
+nikki
 
-## ⚖️ THE EIGHT LAWS OF NIKKI
+# Target a specific folder explicitly
+nikki --cwd path/to/your/project "Build a CLI expense tracker with pytest coverage"
 
-> Break these and the architecture breaks.
+# Run one-shot autonomous mode directly
+nikki "Create src/math_utils.py with fibonacci(n) and verify with unit tests."
 
-1. 👑 **The Orchestrator owns the lifecycle.** State transitions are FSM-controlled.
-2. 🧠 **The Planner decides WHAT.** Explicit DAG subtasks with acceptance criteria.
-3. ⚡ **Laya decides WHICH.** Task semantics and tool affinity, routed in ~29 ms.
-4. 🤖 **Deterministic offload.** Never invoke an LLM when plain code can do the job.
-5. 🛡️ **Gated execution.** Every tool call is screened for security, containment, and argument validity.
-6. 🗄️ **Unified shared memory.** Every worker reads and writes the same SQLite state engine.
-7. 🔬 **Two-tier verification.** No completion without syntax, tests, *and* semantic diff review.
-8. 🔁 **Controlled retries.** Failures trigger targeted retries or full replanning.
-
----
-
-## 🗺️ REPO MAP
-
-```
-NIKKI/
-├── 📂 src/
-│   ├── gateway/     # Input validation, sessions, intent
-│   ├── planner/     # Qwen 9B → dependency DAGs
-│   ├── router/      # Laya System 1 decision engine
-│   ├── workers/     # Deterministic · Fast · Coder
-│   ├── tools/       # Registry + permission gate
-│   ├── verifier/    # Two-tier verification
-│   └── memory/      # SQLite working / project / history
-├── 📂 benchmarks/
-├── 📂 config/
-├── 📂 docs/
-├── 📂 tests/
-├── 🐍 cli.py        # Command-line entry point
-├── 🔧 start_ollama.ps1
-├── 📄 .env.example
-└── 📄 requirements.txt
+# Inspect local models, Groq readiness, Laya CUDA latency, and VRAM
+nikki --health
 ```
 
----
-
-## 🧠 WHY NIKKI HITS DIFFERENT
-
-| | ☁️ Typical AI Coder | 🔥 **NIKKI** |
-|---|---|---|
-| Runs on | Someone else's servers | **Your GPU** |
-| Your code goes to | The cloud | **Nowhere** |
-| Needs internet | Yes | **No** |
-| API bills | Yes | **None** |
-| Routing | One giant model for everything | **29 ms reflex layer + tiered workers** |
-| Mechanical tasks | Burn tokens | **Zero-LLM deterministic execution** |
-| Verification | "Looks good to me" | **AST + tests + semantic diff review** |
-| Memory | Forgets everything | **Persistent SQLite with staleness detection** |
-| Safety | Hope | **Permission tiers + path isolation + command blocklist** |
+> **Cloud Brain (Optional):** Add `GROQ_API_KEY=gsk_...` to `.env` or `~/.nikki/.env` to switch the primary coding brain to **Groq (`llama-3.3-70b-versatile`)** at 300+ tok/s. Leave it unset to stay **100% offline** on local Ollama (`qwen3.5:9b` + `qwen3.5:2b`) + CUDA Laya.
 
 ---
+
+## Numbers
+
+Measured locally on an NVIDIA GeForce RTX 5060 Ti (16 GB VRAM), Intel Core i7-14700K, 32 GB RAM ([`benchmarks/benchmark_results.json`](benchmarks/benchmark_results.json)):
+
+| Component | Role | Measured Performance | Runtime |
+|---|---|---|---|
+| **Convai Laya** | System-1 non-autoregressive task triage | **29.0 ms** warm (`71.5 ms` run 3) | PyTorch `cuda:0` (FP16) |
+| **Qwen 3.5 9B** | Offline primary planner, coder & reviewer | **63.4 tok/s** decode · **993.5 tok/s** prefill | Local Ollama (`Q4_K_M`) |
+| **Qwen 3.5 2B** | Fast triage & lightweight transforms | **128.3 tok/s** decode | Local Ollama (`Q4_K_M`) |
+| **Groq Llama 3.3 70B** | Cloud primary brain *(when `GROQ_API_KEY` set)* | **300+ tok/s** | Groq Cloud API |
+
+All verification checks are deterministic and backed by automated test suites across standalone workspace execution, pixel mascot UI, Groq adapter fallback, Gravitas invariants, tools, memory, and offline Laya/Ollama connectivity.
+
+---
+
+## Before / after
 
 <div align="center">
-
-### ⭐ If this made you raise an eyebrow, star the repo. ⭐
-
-**Built by [@JRiishi](https://github.com/JRiishi)**
-*Your code. Your GPU. Your agent.*
-
-```
- N I K K I   //   P L A N   ▸   R O U T E   ▸   B U I L D   ▸   V E R I F Y   ▸   R E P E A T
-```
-
+  <img src="assets/before-after.png" alt="Without Gravitas vs NIKKI + Gravitas Runtime" width="100%" />
 </div>
+
+<br />
+
+NIKKI treats code generation as an untrusted proposal until the runtime proves it:
+
+1. **Ground Before Mutating:** Existing files are read and SHA-256 hashed before any edit is permitted.
+2. **Scope Boundary Protection:** Writes outside declared task scope are blocked before touching disk.
+3. **Fresh Evidence Only:** Any mutation advances the epoch and invalidates prior test passes—stale passes cannot pass verification.
+4. **Anti-Loop Circuit Breaker:** `FailureLedger` blocks byte-identical retries of failed commands, forcing strategy escalation instead of spinning.
+5. **Requirement Ledger:** Every acceptance criterion is tracked (`PENDING`, `PASS`, `FAIL`) in a machine-readable contract.
+6. **Honest Verdicts:** Every execution ends with an unambiguous `VERDICT: PASS` or `VERDICT: FAIL -- [reason]`.
+
+---
+
+## Terminal UI
+
+<div align="center">
+  <img src="assets/tui-card.png" alt="NIKKI Pixel Mascot OpenCode-Style Terminal UI" width="100%" />
+</div>
+
+<br />
+
+Rendered in the terminal using **32×26 TrueColor Unicode half-block pixel art** (`▀`, `▄`, `█`) for strict 1-column alignment with zero wide-emoji drift across Windows Terminal, PowerShell, and Unix TTYs:
+
+- **Sitting:** Studio welcome card showing active brain, Laya router, Gravitas guard status, and active working directory.
+- **Thinking:** 4 FPS blinking sprite, glowing sprout, and cycling terminal bubble dots while refining blueprints.
+- **Working:** Live typing animation paired with an active task bar, tool pill (`read`, `write`, `edit`, `test`, `diff`), timeline, and elapsed timer.
+- **Verified:** Completion snapshot summarizing tasks completed, tool count, duration, and Gravitas verdict.
+
+---
+
+## How It Works Under the Hood
+
+| Subsystem | Module | Responsibility |
+|---|---|---|
+| **Discovery & Gateway** | [`src/gateway/`](src/gateway/) | Multi-turn blueprint negotiation, approval gating, input sanitization |
+| **Planner & Test Architect** | [`src/planner/`](src/planner/), [`src/testing/`](src/testing/) | Topological task DAG + edge-case & test specifications prior to coding |
+| **System-1 Neural Router** | [`src/router/`](src/router/) | ~29 ms CUDA routing across `deterministic`, `fast_worker`, and `coder_worker` |
+| **Gravitas Runtime** | [`src/gravitas/`](src/gravitas/) | Pre-write grounding, scope locks, epoch tracking, and anti-loop circuit breakers |
+| **Isolated Memory** | [`src/memory/`](src/memory/) | Per-workspace SQLite stores in `~/.nikki/workspaces/` (zero `.db` clutter in user repos) |
+| **Permissioned Tools** | [`src/tools/`](src/tools/) | Tier-gated file I/O, AST linting, `pytest` runner, regex/symbol search, git, and shell |
+| **Verification Gate** | [`src/verifier/`](src/verifier/) | Tier-1 deterministic tests + Tier-2 semantic review (works in git and non-git folders) |
+
+---
+
+## Documentation
+
+- [Architecture Overview](docs/ARCHITECTURE.md) — subsystem breakdown, Gravitas invariants, and TUI specs
+- [Data & Control Flow](docs/DATA_FLOW.md) — end-to-end execution lifecycle and memory boundaries
+- [Changelog](docs/CHANGELOG.md) — release history and engineering fixes
+- [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)

@@ -70,9 +70,21 @@ Thumbs.db
 logs/
 
 # Agent Scratch, Temporary Outputs & Generated Test Projects
-test_*.py
+/test_*.py
+!src/testing/test_*.py
 !tests/test_*.py
 scratch/
 tmp/
 tictactoe_cli/
+tic_tac_toe/
+/src/board.py
+/src/player.py
+/src/ui.py
 love-valley/
+love-valley*
+*.zip
+
+# Local Agent Skills, Harness & Sessions
+.agents/
+.gravitas/
+skills-lock.json

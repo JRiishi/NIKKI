@@ -5,18 +5,19 @@ from typing import Dict, Any, Optional, List, Union
 from config.settings import config, ModelSpec
 from src.adapters.ollama_adapter import OllamaAdapter
 from src.adapters.laya_adapter import LayaAdapter
+from src.adapters.groq_adapter import GroqAdapter
 
 class LocalModelService:
     """
-    Central local model management service.
+    Central model management service.
     Orchestrates memory budgets, lazy loading, proactive unloading,
-    health monitoring, and decoupled inference dispatch.
-    Zero external cloud API dependencies.
+    health monitoring, decoupled inference dispatch, and hybrid cloud/offline routing.
+    Supports Groq as the high-speed primary coding engine with automatic offline Ollama fallback.
     """
 
     def __init__(self):
-        # Enforce offline flags at the system level
-        if config.offline_mode:
+        # Enforce offline flags at the system level only if Groq is not configured
+        if config.offline_mode and not config.groq_api_key:
             os.environ["HF_HUB_OFFLINE"] = "1"
             os.environ["TRANSFORMERS_OFFLINE"] = "1"
             os.environ["HF_DATASETS_OFFLINE"] = "1"
@@ -38,6 +39,29 @@ class LocalModelService:
                     model_path=spec.local_path or str(config.laya_dir),
                     device=config.device
                 )
+            elif spec.runtime == "groq":
+                self.adapters[name] = GroqAdapter(
+                    model_name=spec.model_id,
+                    api_key=config.groq_api_key,
+                    default_temperature=spec.temperature,
+                    max_tokens=spec.context_length
+                )
+
+    def is_groq_active(self) -> bool:
+        """Check if Groq is configured and ready for high-speed coding."""
+        adapter = self.adapters.get("groq_primary")
+        if adapter and hasattr(adapter, "is_available"):
+            return adapter.is_available()
+        return False
+
+    def get_primary_coding_model(self) -> str:
+        """
+        Returns 'groq_primary' if GROQ_API_KEY is available and active,
+        otherwise falls back seamlessly to local 'qwen_primary'.
+        """
+        if self.is_groq_active():
+            return "groq_primary"
+        return "qwen_primary"
 
     def get_adapter(self, model_key: str):
         if model_key not in self.adapters:
@@ -82,17 +106,34 @@ class LocalModelService:
         context_length: Optional[int] = None
     ) -> Dict[str, Any]:
         """
-        Dispatch text generation to generative LLM (Qwen).
+        Dispatch text generation to generative LLM (Groq or Qwen).
+        If Groq is targeted but fails (network/auth), automatically falls back to local Qwen.
         """
-        adapter = self.get_adapter(model_key)
-        if not isinstance(adapter, OllamaAdapter):
-            raise TypeError(f"Model '{model_key}' does not support free-form text generation.")
-        return adapter.generate(
-            prompt=prompt,
-            system=system,
-            temperature=temperature,
-            context_length=context_length
-        )
+        target_key = model_key
+        if target_key == "groq_primary" and not self.is_groq_active():
+            target_key = "qwen_primary"
+
+        try:
+            adapter = self.get_adapter(target_key)
+            if not isinstance(adapter, (OllamaAdapter, GroqAdapter)):
+                raise TypeError(f"Model '{target_key}' does not support free-form text generation.")
+            return adapter.generate(
+                prompt=prompt,
+                system=system,
+                temperature=temperature,
+                context_length=context_length
+            )
+        except Exception as e:
+            if target_key == "groq_primary":
+                print(f"[ModelService] Groq generation failed ({e}). Falling back to local Qwen primary...")
+                fallback_adapter = self.get_adapter("qwen_primary")
+                return fallback_adapter.generate(
+                    prompt=prompt,
+                    system=system,
+                    temperature=temperature,
+                    context_length=context_length
+                )
+            raise
 
     def chat(
         self,
@@ -102,16 +143,31 @@ class LocalModelService:
         context_length: Optional[int] = None
     ) -> Dict[str, Any]:
         """
-        Dispatch multi-turn chat to conversational LLM (Qwen).
+        Dispatch multi-turn chat to conversational LLM (Groq or Qwen).
         """
-        adapter = self.get_adapter(model_key)
-        if not isinstance(adapter, OllamaAdapter):
-            raise TypeError(f"Model '{model_key}' does not support conversational chat.")
-        return adapter.chat(
-            messages=messages,
-            temperature=temperature,
-            context_length=context_length
-        )
+        target_key = model_key
+        if target_key == "groq_primary" and not self.is_groq_active():
+            target_key = "qwen_primary"
+
+        try:
+            adapter = self.get_adapter(target_key)
+            if not isinstance(adapter, (OllamaAdapter, GroqAdapter)):
+                raise TypeError(f"Model '{target_key}' does not support conversational chat.")
+            return adapter.chat(
+                messages=messages,
+                temperature=temperature,
+                context_length=context_length
+            )
+        except Exception as e:
+            if target_key == "groq_primary":
+                print(f"[ModelService] Groq chat failed ({e}). Falling back to local Qwen primary...")
+                fallback_adapter = self.get_adapter("qwen_primary")
+                return fallback_adapter.chat(
+                    messages=messages,
+                    temperature=temperature,
+                    context_length=context_length
+                )
+            raise
 
     def decide(
         self,

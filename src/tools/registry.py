@@ -7,6 +7,9 @@ from src.tools.test_tools import RunTestsTool, RunLintTool
 from src.tools.git_tools import GitStatusTool, GitDiffTool, GitCommitTool
 from src.tools.code_search_tools import RegexSearchTool, SymbolSearchTool
 from src.memory.execution_history import ExecutionHistory
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from src.gravitas.runtime import GravitasRuntime
 
 class AutonomyMode:
     FULL_AUTONOMOUS = "FULL_AUTONOMOUS"   # Can execute SAFE_READ and WORKSPACE_WRITE automatically; gates DANGEROUS_SYSTEM
@@ -48,10 +51,18 @@ class ToolRegistry:
     Manages schemas, permission checks, execution profiling, and history logging.
     """
 
-    def __init__(self, execution_history: Optional[ExecutionHistory] = None, permission_gate: Optional[PermissionGate] = None):
+    def __init__(
+        self,
+        execution_history: Optional[ExecutionHistory] = None,
+        permission_gate: Optional[PermissionGate] = None,
+        gravitas_runtime: Optional['GravitasRuntime'] = None,
+        progress_callback: Optional[Callable[[str, str, Dict[str, Any]], None]] = None
+    ):
         self.tools: Dict[str, BaseTool] = {}
         self.history = execution_history
         self.gate = permission_gate or PermissionGate()
+        self.gravitas = gravitas_runtime
+        self.progress_callback = progress_callback
         self._register_default_tools()
 
     def _register_default_tools(self) -> None:
@@ -102,6 +113,27 @@ class ToolRegistry:
         if not tool:
             return ToolResult(success=False, error=f"Tool '{tool_name}' not found.")
 
+        # Normalize argument aliases across model variations (e.g. file_path -> path)
+        if "file_path" in kwargs and "path" not in kwargs:
+            kwargs["path"] = kwargs.pop("file_path")
+        elif "filepath" in kwargs and "path" not in kwargs:
+            kwargs["path"] = kwargs.pop("filepath")
+        elif "filename" in kwargs and "path" not in kwargs:
+            kwargs["path"] = kwargs.pop("filename")
+
+        # Gravitas Runtime Pre-execution Checks (Invariants 1 & 2)
+        if self.gravitas:
+            try:
+                if tool_name in ("write_file", "patch_file"):
+                    path = kwargs.get("path")
+                    if path:
+                        self.gravitas.before_write(path)
+            except Exception as e:
+                err = f"Gravitas Invariant Enforcement Blocked '{tool_name}': {e}"
+                if self.history:
+                    self.history.record_tool_call(tool_name, kwargs, None, "ERROR", 0.0, task_id)
+                return ToolResult(success=False, error=err)
+
         # Permission verification
         if not self.gate.check_permission(tool, kwargs):
             err = f"Permission denied for tool '{tool_name}' under tier '{tool.permission_tier.value}'."
@@ -109,9 +141,50 @@ class ToolRegistry:
                 self.history.record_tool_call(tool_name, kwargs, None, "ERROR", 0.0, task_id)
             return ToolResult(success=False, error=err)
 
+        # Notify live UI progress
+        target = kwargs.get("path") or kwargs.get("command") or kwargs.get("test_target") or kwargs.get("file_path") or ""
+        if self.progress_callback:
+            try:
+                self.progress_callback("tool_call", tool_name, {"tool_name": tool_name, "target": str(target)})
+            except Exception:
+                pass
+
         t0 = time.perf_counter()
         result = tool.execute(**kwargs)
         elapsed = (time.perf_counter() - t0) * 1000
+
+        if self.progress_callback:
+            try:
+                self.progress_callback("tool_done", tool_name, {"tool_name": tool_name, "target": str(target), "success": result.success})
+            except Exception:
+                pass
+
+        # Gravitas Runtime Post-execution Recording (Invariants 1, 3, 4)
+        if self.gravitas:
+            if result.success:
+                if tool_name in ("write_file", "patch_file"):
+                    path = kwargs.get("path")
+                    if path:
+                        self.gravitas.after_write(path)
+                elif tool_name == "read_file":
+                    path = kwargs.get("path")
+                    total_lines = result.output.get("total_lines", 0) if isinstance(result.output, dict) else 0
+                    if path:
+                        self.gravitas.before_read(path, total_lines)
+                elif tool_name in ("run_tests", "run_lint"):
+                    self.gravitas.record_validator_result(
+                        validator_name=tool_name,
+                        output=str(result.output)[:500],
+                        passed=result.success
+                    )
+            else:
+                path = kwargs.get("path") or kwargs.get("target") or "system"
+                self.gravitas.record_failure(
+                    task_id=task_id or "general",
+                    action=tool_name,
+                    target=str(path),
+                    reason=result.error or "Tool failure"
+                )
 
         # Log into execution history
         if self.history:

@@ -4,37 +4,51 @@ from typing import Dict, Any, List, Optional
 from src.service.model_service import LocalModelService
 from src.memory.working_memory import TaskNode
 
-PLANNER_SYSTEM_PROMPT = """You are the Senior Software Architecture Planner for an Autonomous Coding Agent.
-Given a developer's objective and codebase context, decompose the goal into a minimal, logical Directed Acyclic Graph (DAG) of actionable engineering tasks.
+PLANNER_SYSTEM_PROMPT = """You are the Senior Software Architecture Planner for an Autonomous AI Coding Agent.
+Given a developer's objective and codebase context, decompose the goal into a minimal, logical Directed Acyclic Graph (DAG) of 2 to 5 actionable engineering tasks.
 
-RULES:
-1. Keep the number of tasks focused and minimal (typically 2 to 5 tasks).
-2. Each task must specify:
-   - id: short identifier (e.g. "task_1", "task_2")
-   - title: clear, imperative action phrase
-   - description: exact work to be done and expected deliverables
-   - dependencies: list of task IDs that must complete before this task can start
-   - acceptance_criteria: how to verify this task succeeded
-3. Return ONLY a valid JSON object matching this schema:
+ARCHITECTURAL PRINCIPLES:
+1. Strict Topological Staging:
+   - Phase 1 (Foundation): Data models, utility helpers, core domain logic, state managers (no dependencies).
+   - Phase 2 (Application/UI): CLI interface, orchestration, API/UI views (depends on Phase 1).
+   - Phase 3 (Verification & Tests): Integration test suite, test runner execution, and verification (depends on Phase 2).
+2. Explicit File Targets:
+   - Every task description MUST explicitly name the exact target file path(s) to create or edit (e.g. 'Create src/board.py implementing...').
+3. Verifiable Acceptance Criteria:
+   - Provide concrete, testable criteria for each task (e.g. 'Class Board handles 3x3 grid; rejects occupied positions; zero syntax errors').
+4. Acyclic & High Cohesion:
+   - Dependencies must strictly refer to prior task IDs. No cyclic dependencies.
+5. Standard Execution Paths & Workspace Relativity:
+   - Target files must be structured so they can run directly without import errors.
+   - Always place files relative to the active Workspace Directory shown in Project Context (e.g. `main.py`, `src/...`, `tests/...`) unless the user explicitly asks to create a named subdirectory.
+
+OUTPUT FORMAT:
+Return ONLY a valid JSON object matching this schema with no markdown fences, no conversational prose:
 {
   "tasks": [
     {
       "id": "task_1",
-      "title": "Analyze existing code",
-      "description": "Locate relevant files and inspect data structures.",
+      "title": "Implement core domain models",
+      "description": "Create 'src/game.py' containing the Game and Board classes.",
       "dependencies": [],
-      "acceptance_criteria": "Key files and variables identified."
+      "acceptance_criteria": "Board state correctly tracks moves and evaluates wins/draws."
     },
     {
       "id": "task_2",
-      "title": "Implement core logic",
-      "description": "Write or patch the target module.",
+      "title": "Implement user interface and game loop",
+      "description": "Create 'src/main.py' handling player inputs and terminal rendering.",
       "dependencies": ["task_1"],
-      "acceptance_criteria": "Module compiles with no syntax errors."
+      "acceptance_criteria": "CLI accepts player inputs and loops until game over."
+    },
+    {
+      "id": "task_3",
+      "title": "Implement unit and edge case tests",
+      "description": "Create 'tests/test_game.py' covering wins, draws, and invalid moves.",
+      "dependencies": ["task_2"],
+      "acceptance_criteria": "All unit tests pass with pytest."
     }
   ]
 }
-Do not include any conversational filler outside the JSON object.
 """
 
 class SmartPlanner:
@@ -62,8 +76,9 @@ Project Context:
 
 Decompose this into a minimal task DAG now."""
 
+        model_key = self.service.get_primary_coding_model()
         response = self.service.generate_text(
-            model_key="qwen_primary",
+            model_key=model_key,
             prompt=prompt,
             system=PLANNER_SYSTEM_PROMPT,
             temperature=0.1

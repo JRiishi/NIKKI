@@ -40,6 +40,8 @@ class RunCommandTool(BaseTool):
                     execution_time_ms=(time.perf_counter() - t0)*1000
                 )
 
+        effective_cwd = cwd.strip() if (cwd and isinstance(cwd, str) and cwd.strip() and cwd.strip() != ".") else None
+
         # Cross-platform handling for mkdir / mkdir -p on Windows
         stripped = command.strip()
         if stripped.startswith("mkdir ") or stripped.startswith("mkdir -p "):
@@ -49,7 +51,7 @@ class RunCommandTool(BaseTool):
                 try:
                     import os as _os
                     for d in dirs:
-                        target = _os.path.join(cwd or ".", d.strip('"').strip("'"))
+                        target = _os.path.join(effective_cwd or ".", d.strip('"').strip("'"))
                         _os.makedirs(target, exist_ok=True)
                     return ToolResult(
                         success=True,
@@ -63,14 +65,14 @@ class RunCommandTool(BaseTool):
             proc = subprocess.run(
                 command,
                 shell=True,
-                cwd=cwd,
+                cwd=effective_cwd,
                 capture_output=True,
                 text=True,
                 timeout=timeout_seconds
             )
             elapsed = (time.perf_counter() - t0)*1000
-            stdout = proc.stdout.strip()
-            stderr = proc.stderr.strip()
+            stdout = (proc.stdout or "").strip()
+            stderr = (proc.stderr or "").strip()
 
             success = (proc.returncode == 0)
             return ToolResult(

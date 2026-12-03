@@ -20,11 +20,14 @@ class ReadFileTool(BaseTool):
             "required": ["path"]
         }
 
-    def execute(self, path: str, start_line: Optional[int] = None, end_line: Optional[int] = None, **kwargs) -> ToolResult:
+    def execute(self, path: Optional[str] = None, start_line: Optional[int] = None, end_line: Optional[int] = None, **kwargs) -> ToolResult:
         t0 = time.perf_counter()
-        p = Path(path)
+        target_path = path or kwargs.get("file_path") or kwargs.get("filepath")
+        if not target_path:
+            return ToolResult(success=False, error="Missing required parameter: 'path'", execution_time_ms=(time.perf_counter() - t0)*1000)
+        p = Path(target_path)
         if not p.is_file():
-            return ToolResult(success=False, error=f"File not found: {path}", execution_time_ms=(time.perf_counter() - t0)*1000)
+            return ToolResult(success=False, error=f"File not found: {target_path}", execution_time_ms=(time.perf_counter() - t0)*1000)
 
         try:
             with open(p, "r", encoding="utf-8", errors="replace") as f:
@@ -65,9 +68,12 @@ class WriteFileTool(BaseTool):
             "required": ["path", "content"]
         }
 
-    def execute(self, path: str, content: str, **kwargs) -> ToolResult:
+    def execute(self, path: Optional[str] = None, content: str = "", **kwargs) -> ToolResult:
         t0 = time.perf_counter()
-        resolved_path = os.path.expandvars(os.path.expanduser(path))
+        target_path = path or kwargs.get("file_path") or kwargs.get("filepath")
+        if not target_path:
+            return ToolResult(success=False, error="Missing required parameter: 'path'", execution_time_ms=(time.perf_counter() - t0)*1000)
+        resolved_path = os.path.expandvars(os.path.expanduser(target_path))
         p = Path(resolved_path)
         try:
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -97,11 +103,14 @@ class PatchFileTool(BaseTool):
             "required": ["path", "target", "replacement"]
         }
 
-    def execute(self, path: str, target: str, replacement: str, **kwargs) -> ToolResult:
+    def execute(self, path: Optional[str] = None, target: str = "", replacement: str = "", **kwargs) -> ToolResult:
         t0 = time.perf_counter()
-        p = Path(path)
+        target_path = path or kwargs.get("file_path") or kwargs.get("filepath")
+        if not target_path:
+            return ToolResult(success=False, error="Missing required parameter: 'path'", execution_time_ms=(time.perf_counter() - t0)*1000)
+        p = Path(target_path)
         if not p.is_file():
-            return ToolResult(success=False, error=f"File not found: {path}", execution_time_ms=(time.perf_counter() - t0)*1000)
+            return ToolResult(success=False, error=f"File not found: {target_path}", execution_time_ms=(time.perf_counter() - t0)*1000)
 
         try:
             with open(p, "r", encoding="utf-8") as f:
@@ -110,7 +119,7 @@ class PatchFileTool(BaseTool):
             if target not in original:
                 return ToolResult(
                     success=False,
-                    error=f"Target string not found in {path}. Ensure exact whitespace and line matches.",
+                    error=f"Target string not found in {target_path}. Ensure exact whitespace and line matches.",
                     execution_time_ms=(time.perf_counter() - t0)*1000
                 )
 
@@ -123,7 +132,7 @@ class PatchFileTool(BaseTool):
             diff_summary = f"- {target}\n+ {replacement}"
             return ToolResult(
                 success=True,
-                output=f"Patched 1 occurrence in {path} (total occurrences was {count}).",
+                output=f"Patched 1 occurrence in {target_path} (total occurrences was {count}).",
                 diff=diff_summary,
                 execution_time_ms=(time.perf_counter() - t0)*1000
             )
@@ -144,11 +153,12 @@ class ListDirTool(BaseTool):
             }
         }
 
-    def execute(self, path: str = ".", pattern: Optional[str] = None, **kwargs) -> ToolResult:
+    def execute(self, path: Optional[str] = ".", pattern: Optional[str] = None, **kwargs) -> ToolResult:
         t0 = time.perf_counter()
-        p = Path(path)
+        target_dir = path or "."
+        p = Path(target_dir)
         if not p.is_dir():
-            return ToolResult(success=False, error=f"Directory not found: {path}", execution_time_ms=(time.perf_counter() - t0)*1000)
+            return ToolResult(success=False, error=f"Directory not found: {target_dir}", execution_time_ms=(time.perf_counter() - t0)*1000)
 
         try:
             entries = []

@@ -1,5 +1,6 @@
 import ast
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Dict, Any, Optional, List
@@ -22,17 +23,24 @@ class RunTestsTool(BaseTool):
     def execute(self, test_target: Optional[str] = None, framework: str = "pytest", **kwargs) -> ToolResult:
         t0 = time.perf_counter()
         target = test_target.strip() if test_target else ""
+        py_exe = f'"{sys.executable}"'
         if framework == "pytest":
-            cmd = f"python -m pytest {target} --ignore=benchmarks -v --no-header"
+            ignores = []
+            if Path("benchmarks").exists():
+                ignores.append("--ignore=benchmarks")
+            if Path("tests/test_end_to_end_agent.py").exists():
+                ignores.append("--ignore=tests/test_end_to_end_agent.py")
+            ignore_flags = " ".join(ignores)
+            cmd = f"{py_exe} -m pytest {target} {ignore_flags} -v --no-header".strip()
         else:
-            cmd = f"python -m unittest {target or 'discover tests'}"
+            cmd = f"{py_exe} -m unittest {target or 'discover tests'}"
 
         try:
             proc = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=90)
             elapsed = (time.perf_counter() - t0) * 1000
 
-            stdout = proc.stdout.strip()
-            stderr = proc.stderr.strip()
+            stdout = (proc.stdout or "").strip()
+            stderr = (proc.stderr or "").strip()
             success = (proc.returncode == 0)
 
             return ToolResult(

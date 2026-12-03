@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nikki-agent"
+version = "1.3.1"
+description = "NIKKI — Autonomous AI Software Engineer CLI with Groq Cloud, Local Ollama/Laya, Gravitas Invariants, and Pixel Mascot TUI"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2.0",
+    "transformers>=4.40.0",
+    "huggingface_hub>=0.20.0",
+    "safetensors>=0.4.0",
+    "laya>=0.3.20",
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.0.0",
+    "python-dotenv>=1.0.0",
+    "requests>=2.31.0",
+    "psutil>=5.9.0",
+    "rich>=13.7.0",
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+nikki = "cli:run_cli"
+
+[tool.setuptools]
+py-modules = ["cli"]
+
+[tool.setuptools.packages.find]
+include = ["src*", "config*"]

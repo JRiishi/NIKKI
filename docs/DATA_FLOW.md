@@ -11,11 +11,11 @@ sequenceDiagram
     participant AO as AgentOrchestrator
     participant GW as RequestGateway
     participant DB as StateDatabase (SQLite)
-    participant SP as SmartPlanner (Qwen 9B)
+    participant SP as SmartPlanner (Groq / Qwen 9B)
     participant LR as LayaRouterEngine (Laya CUDA)
     participant WP as Worker Pool
     participant TR as ToolRegistry & PermissionGate
-    participant VL as VerificationLayer (AST + Qwen 9B)
+    participant VL as VerificationLayer (AST + Groq / Qwen)
 
     Dev->>CLI: Input prompt / chat message
     CLI->>IS: handle_message(user_text)
@@ -57,6 +57,7 @@ sequenceDiagram
             
             loop Tool Invocations (ReAct loop)
                 WP->>TR: execute(tool_name, arguments)
+                TR->>TR: Gravitas Invariants Check (Grounding & Write Scope)
                 TR->>TR: PermissionGate tier check
                 TR->>DB: log_tool_execution(tool_output, execution_time)
                 TR-->>WP: ToolResult(success, output)
@@ -67,17 +68,19 @@ sequenceDiagram
             alt Task Succeeded
                 AO->>DB: update_task_status(task.id, 'COMPLETED')
             else Task Failed & Retries Remaining
+                AO->>AO: Gravitas CircuitBreaker anti-loop check & strategy mutation
                 AO->>DB: update_task_status(task.id, 'PENDING', error)
             else Task Failed & No Retries
                 AO->>DB: update_task_status(task.id, 'FAILED', error)
             end
         end
         
-        Note over AO,VL: 5. Two-Tier Verification
+        Note over AO,VL: 5. Verification & Gravitas Verdict
         AO->>VL: verify_execution(goal, task_summary)
         VL->>TR: Optional: run_tests / run_lint (Tier 1 AST)
         VL->>VL: Gather targeted diff & created project files
         VL-->>AO: VerificationReport(passed, score, feedback)
+        AO->>AO: Gravitas evaluate_verdict() -> VERDICT: PASS / FAIL
         
         AO->>DB: update_session_status(session_id, final_status)
         AO-->>CLI: OrchestrationResult(status, completed, failed, report)
@@ -100,7 +103,7 @@ sequenceDiagram
 
 ### Phase 2: Goal → Task DAG (Planning)
 - **Input:** Sanitized prompt + project context summary from `ProjectMemory`.
-- **Transformation:** `SmartPlanner.create_plan()` prompts `qwen3.5:9b` with a structured system prompt requiring a strict JSON array.
+- **Transformation:** `SmartPlanner.create_plan()` prompts the primary coding brain (`llama-3.3-70b-versatile` on Groq, or fallback `qwen3.5:9b`) with a structured system prompt requiring a strict JSON array.
 - **Data Model:**
   ```json
   [

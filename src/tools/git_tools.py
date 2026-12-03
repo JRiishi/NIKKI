@@ -20,10 +20,12 @@ class GitStatusTool(BaseTool):
         t0 = time.perf_counter()
         try:
             res = subprocess.run("git status --short --branch", shell=True, cwd=cwd, capture_output=True, text=True, timeout=15)
+            stderr_str = (res.stderr or "").strip()
+            stdout_str = (res.stdout or "").strip()
             if res.returncode != 0:
-                return ToolResult(success=False, error=res.stderr.strip() or "Not a git repository.", execution_time_ms=(time.perf_counter() - t0)*1000)
+                return ToolResult(success=False, error=stderr_str or "Not a git repository.", execution_time_ms=(time.perf_counter() - t0)*1000)
 
-            lines = res.stdout.strip().split("\n")
+            lines = stdout_str.split("\n") if stdout_str else []
             branch_info = lines[0] if lines else "unknown"
             modified_files = [l.strip() for l in lines[1:] if l.strip()]
 
@@ -54,18 +56,19 @@ class GitDiffTool(BaseTool):
         try:
             cmd = "git diff --staged" if staged else "git diff"
             if file_path:
-                cmd += f" -- {file_path}"
+                cmd += f' -- "{file_path}"'
             else:
                 cmd += ' -- . ":(exclude)*.pyc" ":(exclude)*.db*"'
 
             res = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=15)
+            stderr_str = (res.stderr or "").strip()
+            stdout_str = (res.stdout or "").strip()
             if res.returncode != 0:
-                return ToolResult(success=False, error=res.stderr.strip(), execution_time_ms=(time.perf_counter() - t0)*1000)
+                return ToolResult(success=False, error=stderr_str, execution_time_ms=(time.perf_counter() - t0)*1000)
 
-            diff_text = res.stdout.strip()
             return ToolResult(
                 success=True,
-                output={"has_diff": bool(diff_text), "diff": diff_text[:5000]},
+                output={"has_diff": bool(stdout_str), "diff": stdout_str[:5000]},
                 execution_time_ms=(time.perf_counter() - t0)*1000
             )
         except Exception as e:
@@ -94,12 +97,14 @@ class GitCommitTool(BaseTool):
 
             safe_msg = message.replace('"', '\\"')
             res = subprocess.run(f'git commit -m "{safe_msg}"', shell=True, capture_output=True, text=True, timeout=15)
+            stderr_str = (res.stderr or "").strip()
+            stdout_str = (res.stdout or "").strip()
             if res.returncode != 0:
-                return ToolResult(success=False, error=res.stderr.strip() or res.stdout.strip(), execution_time_ms=(time.perf_counter() - t0)*1000)
+                return ToolResult(success=False, error=stderr_str or stdout_str, execution_time_ms=(time.perf_counter() - t0)*1000)
 
             return ToolResult(
                 success=True,
-                output={"committed": True, "message": message, "git_output": res.stdout.strip()},
+                output={"committed": True, "message": message, "git_output": stdout_str},
                 execution_time_ms=(time.perf_counter() - t0)*1000
             )
         except Exception as e:

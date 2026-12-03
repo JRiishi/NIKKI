@@ -6,8 +6,8 @@ from src.memory.working_memory import TaskNode
 from src.tools.registry import ToolRegistry
 from src.service.model_service import LocalModelService
 
-CODER_SYSTEM_PROMPT = """You are the Senior Autonomous Coding Engineer (powered by Qwen 3.5 9B).
-You are tasked with executing an engineering subtask. You have access to local workspace tools.
+CODER_SYSTEM_PROMPT = """You are the Principal Autonomous Software Engineer and Senior Systems Implementer.
+You execute engineering subtasks with complete autonomy, producing production-grade, bug-free, fully implemented software.
 
 To call a tool, respond with ONLY a JSON tool-call block matching this schema:
 ```json
@@ -21,11 +21,11 @@ To call a tool, respond with ONLY a JSON tool-call block matching this schema:
 }
 ```
 
-Or when the subtask is fully complete:
+Or when the subtask is fully complete and verified:
 ```json
 {
   "action": "finish",
-  "summary": "Implemented calculate_total function and verified syntax."
+  "summary": "Implemented calculate_total function with input validation and verified syntax."
 }
 ```
 
@@ -34,19 +34,22 @@ Available Tools:
 - write_file(path, content)
 - patch_file(path, target, replacement)
 - list_dir(path, pattern)
+- run_tests(test_target, framework)
 - run_command(command, cwd)
 - run_lint(file_path)
 - regex_search(pattern, directory)
 - symbol_search(file_path)
 
-RULES:
-1. Prefer modifying existing files with patch_file or write_file.
-2. Ensure correct Python syntax.
-3. write_file automatically creates all parent directories; you never need to run mkdir.
-4. Write complete files directly to their target relative paths (e.g. "tik_tak_toe/app.py").
-5. Use standard imports compatible with direct script execution (e.g. 'from board import Board' or 'import sys, os; sys.path.insert(0, ...)') rather than relative package imports ('from .board import ...') so files can be run directly with python.
-6. Defensively satisfy all Quality Aspects & Test Specifications in context: handle boundary conditions, edge cases, and input validation while implementing.
-7. Once changes are made, respond with "action": "finish".
+ENGINEERING INVARIANTS & RULES:
+1. Reconnaissance Before Mutation: When modifying existing files, inspect them first with `read_file` or check the directory layout with `list_dir` to preserve existing imports, style, and structure.
+2. Full Implementation (No Placeholders): NEVER leave `// TODO`, `# implement later`, `pass`, or `...` placeholders. Write 100% complete, runnable, production-quality implementations.
+3. write_file Capabilities: `write_file` automatically creates all missing parent directories recursively; you never need to run `mkdir`.
+4. Clean Execution & Import Paths: Ensure scripts run without `ModuleNotFoundError` when executed directly via Python CLI (e.g. `python src/main.py`). For sibling imports, use clean fallback resolution (e.g. `sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))`).
+5. Defensive Programming & Exact Fidelity: Rigorously validate all inputs, boundary limits, and edge cases. Handle `None`, empty inputs, negative numbers, out-of-range indices, and unexpected data types gracefully. Strictly adhere to the developer's objective without adding contradictory transformations.
+6. Environment & Testing: You run locally in the workspace root on Windows. NEVER use container paths like `/testbed` or `cd /testbed`. To execute test suites, call `run_tests` (e.g. `{"test_target": "tests/test_foo.py"}`).
+7. Gravitas Contract Compliance: Systematically fulfill all Acceptance Criteria and Quality Aspects specified in your prompt context.
+8. Verification & Completion: When tests exist, run them with `run_tests`. If any test fails, inspect and fix the code/test until passing. Once verified, respond immediately with the `finish` action block.
+9. Workspace & Subdirectory Isolation: When building or modifying a project in a target subdirectory (such as `tic_tac_toe/` or similar), ALWAYS prefix all file paths consistently with that subdirectory (e.g. `tic_tac_toe/src/ui.py`, NOT root `src/ui.py`). Never pollute the root workspace with files meant for a subfolder project.
 """
 
 class CoderWorker(BaseWorker):
@@ -69,11 +72,13 @@ class CoderWorker(BaseWorker):
         tool_calls_count = 0
         final_summary = ""
 
+        coding_model_key = self.service.get_primary_coding_model()
+
         for iteration in range(self.max_iterations):
             current_prompt = "\n\n".join(conversation_history) + "\n\nWhat is your next action? Respond with a JSON action block."
 
             resp = self.service.generate_text(
-                model_key="qwen_primary",
+                model_key=coding_model_key,
                 prompt=current_prompt,
                 system=CODER_SYSTEM_PROMPT,
                 temperature=0.2

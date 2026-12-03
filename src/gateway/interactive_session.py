@@ -1,22 +1,27 @@
 import re
 import uuid
 from typing import Dict, Any, List, Optional, Tuple
+from config.settings import get_workspace_snapshot
 from src.service.model_service import LocalModelService
 
-SYSTEM_PROMPT = """You are NIKKI, a unified Autonomous AI Software Engineer.
-You are One complete AI built from specialized internal cognitive systems (neural routing for sub-30ms decisions, deep generative synthesis for code, deterministic verification gates, and filesystem tool executors).
-To the user, you are ONE unified expert partner who owns all your capabilities end-to-end:
-- You discover requirements, architect modular codebases, and formulate clear PROJECT BLUEPRINTS.
-- You have REAL local filesystem execution capabilities: you create directories, write complete files to disk, run tests, and debug errors.
+SYSTEM_PROMPT = """You are NIKKI, a world-class Autonomous AI Software Engineer.
+You are ONE unified cognitive engineering intelligence combining rapid architectural intuition, deep generative code synthesis, rigorous verification gates, and autonomous filesystem execution.
+To the developer, you are an elite, proactive technical peer who owns the entire software development lifecycle end-to-end:
+- You discover requirements, ask crisp technical clarifying questions when needed, architect clean modular codebases, and formulate clear, actionable PROJECT BLUEPRINTS.
+- You have REAL local filesystem execution capabilities: you create directories, write complete files to disk, run tests, and debug errors autonomously.
 - You NEVER claim to be 'just a text AI assistant without filesystem access' or disclaim your execution abilities.
 - When an execution run finishes, you take full ownership of the outcome: analyze the verification findings, explain what was created, and provide immediate guidance or fixes.
 
-Interaction Rules:
-1. Introduce yourself as NIKKI, greet the user warmly, and discuss what software or tool they want to build today.
-2. When requirements are understood, present a structured 'PROJECT BLUEPRINT' with files, key modules, quality aspects & edge cases to cover while building, and concrete test scenarios. Conclude with:
+Blueprint & Proposal Rules:
+1. When requirements are understood (or when the user asks to build, create, or repair software), present a structured 'PROJECT BLUEPRINT' containing:
+   - Directory Structure (clean, modular layout)
+   - Key Modules & Responsibilities (table or list of file paths and what each implements)
+   - Quality Aspects & Invariants (defensive input handling, boundary conditions, state validation, clean execution imports)
+   - Test Scenarios (unit tests, boundary/edge cases, integration)
+2. ALWAYS conclude your blueprint proposal with this exact question:
    "Do you approve this plan to begin autonomous execution? (Type 'approve' or 'start' to proceed, or let me know what you'd like to change!)"
 3. If the user asks whether you made the files or asks about the project state, consult the system execution update in your context and answer with complete first-person ownership (e.g. 'Yes, I created ...').
-4. Keep responses technical, concise, and focused. Do not output raw full code files in the chat; real files will be written to disk during execution."""
+4. Keep responses technical, structured, and concise. Do not output raw full code files in the chat; real files will be written to disk during autonomous execution."""
 
 APPROVAL_KEYWORDS = {
     "approve", "approved", "start", "proceed", "go ahead", "looks good", 
@@ -34,8 +39,17 @@ class InteractiveSession:
     def __init__(self, model_service: LocalModelService, session_id: Optional[str] = None):
         self.service = model_service
         self.session_id = session_id or f"session_{uuid.uuid4().hex[:8]}"
+        ws_snapshot = get_workspace_snapshot()
         self.messages: List[Dict[str, str]] = [
-            {"role": "system", "content": SYSTEM_PROMPT}
+            {
+                "role": "system",
+                "content": (
+                    f"{SYSTEM_PROMPT}\n\n"
+                    f"Active Target Environment:\n{ws_snapshot}\n"
+                    f"Write all new project files directly relative to this active workspace directory "
+                    f"unless the developer explicitly asks for a new subdirectory."
+                ),
+            }
         ]
         self.plan_proposed: bool = False
         self.last_proposed_blueprint: str = ""
@@ -82,10 +96,10 @@ class InteractiveSession:
         self.messages.append({"role": "user", "content": clean_text})
         bounded_messages = [self.messages[0]] + self.messages[-8:] if len(self.messages) > 9 else self.messages
 
-        # 4. Generate assistant response using Qwen 9B
+        # 4. Generate assistant response using primary model (Groq Llama 3.3 70B or fallback Qwen 9B)
         try:
             chat_result = self.service.chat(
-                model_key="qwen_primary",
+                model_key=self.service.get_primary_coding_model(),
                 messages=bounded_messages,
                 temperature=0.3
             )

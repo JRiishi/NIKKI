@@ -2,13 +2,15 @@
 
 ## 1. System Overview
 
-NIKKI is an autonomous local software engineering agent designed for 100% offline local inference on Windows 11 hardware (tested on NVIDIA GeForce RTX 5060 Ti 16GB VRAM, Intel Core i7-14700K, 32GB RAM). 
+NIKKI is an autonomous software engineering agent designed for high-performance offline local inference on Windows 11 hardware (tested on NVIDIA GeForce RTX 5060 Ti 16GB VRAM, Intel Core i7-14700K, 32GB RAM) with optional cloud acceleration via Groq.
 
-NIKKI does not call any external cloud APIs. All inference runs locally:
-- **Primary LLM (9B):** `qwen3.5:9b` via Ollama (`127.0.0.1:11434`), loaded in 4-bit quantization (`Q4_K_M`, ~6.6GB VRAM). Used for conversational discovery, architectural DAG planning, multi-turn code synthesis (ReAct loop), and semantic code review.
+### Hybrid Inference Architecture:
+- **Cloud Acceleration (Groq API):** When `GROQ_API_KEY` is present in `.env`, Groq powers the primary coding brain (`llama-3.3-70b-versatile`) at 300+ tokens/second for lightning-fast planning, coding synthesis, and semantic verification.
+- **Primary Local LLM (9B):** `qwen3.5:9b` via Ollama (`127.0.0.1:11434`), loaded in 4-bit quantization (`Q4_K_M`, ~6.6GB VRAM). Serves as the robust offline primary brain when working completely disconnected or if cloud APIs are disabled.
 - **Lightweight LLM (2B):** `qwen3.5:2b` via Ollama (`127.0.0.1:11434`), loaded in 8-bit quantization (`Q8_0`, ~2.7GB VRAM). Used for fast summaries, quick transforms, and light edits.
 - **System 1 Neural Router:** `convaiinnovations/laya` (typed-decisions head, ~850MB FP16) loaded directly onto PyTorch CUDA (`cuda:0`). Evaluates criteria embeddings in ~29ms latency to select the optimal execution worker.
 - **Deterministic Execution (Zero-LLM):** Following the *Ponytail Principle*, mechanical operations (AST linting, test suite execution, git commands, and file operations) are performed deterministically without wasting model tokens.
+- **Gravitas Reliability Runtime:** Runtime enforcement of the 6 Invariants ensuring scoped reconnaissance (ground before mutating), scope boundary protection, fresh evidence-backed verification, and anti-loop circuit breaking.
 
 ---
 
@@ -19,7 +21,7 @@ flowchart TD
     User([Developer / User]) <--> CLI[cli.py: Interactive REPL / One-Shot CLI]
     
     subgraph Gateway ["1. Discovery & Gateway"]
-        CLI --> IS[InteractiveSession: Qwen 9B Discovery & Architecture Consensus]
+        CLI --> IS[InteractiveSession: Groq / Qwen Discovery & Architecture Consensus]
         IS -->|User Approves| RG[RequestGateway: Prompt Sanitization & Categorization]
     end
 
@@ -35,7 +37,7 @@ flowchart TD
 
     subgraph Planning ["2. Strategic Planning and Test Specification"]
         RG --> AO[AgentOrchestrator: State Machine Lifecycle Owner]
-        AO --> SP[SmartPlanner: Qwen 9B Task Decomposition into DAG]
+        AO --> SP[SmartPlanner: Groq / Qwen Task Decomposition into DAG]
         SP --> TD[TestDesigner: Quality Aspects, Edge Cases and Test Scenarios]
         TD --> WM
     end
@@ -48,7 +50,7 @@ flowchart TD
     subgraph Workers ["4. Worker Pool"]
         WP --> DW[DeterministicWorker: Zero-LLM Lint/Tests/Git]
         WP --> FW[FastWorker: Qwen 2B Edits/Summaries]
-        WP --> CW[CoderWorker: Qwen 9B ReAct Synthesis Loop]
+        WP --> CW[CoderWorker: Groq / Qwen ReAct Synthesis Loop]
     end
 
     subgraph Security ["5. Tool Execution & Safety"]
@@ -60,7 +62,7 @@ flowchart TD
     subgraph Verification ["6. Two-Tier Verification Gate"]
         AO --> VL[VerificationLayer]
         VL -->|Tier 1: AST Lint & Pytest| TR
-        VL -->|Tier 2: Qwen 9B Semantic Review| Q9B[Qwen 3.5 9B Reviewer]
+        VL -->|Tier 2: Groq / Qwen Semantic Review| Q9B[Groq Llama 3.3 70B / Qwen 9B Reviewer]
         VL -->|Verdict: Pass / Fail| AO
     end
 
@@ -76,13 +78,13 @@ flowchart TD
 | **Configuration** | `config/settings.py` | Pydantic v2 application configuration, VRAM limits, model paths (`D:\AI_Models\`), timeout constants, and directory resolutions. |
 | **Model Adapters** | `src/adapters/` | Hardware-aware wrappers around local runtimes: `OllamaAdapter` (HTTP REST client with automatic headless daemon resurrection) and `LayaAdapter` (PyTorch CUDA FP16 embedding/decision engine). |
 | **Model Service** | `src/service/model_service.py` | Central local model manager, VRAM safety monitor, unified `generate_text()`, `chat()`, and `laya_decide()` dispatcher. |
-| **Interactive Gateway** | `src/gateway/` | `InteractiveSession`: Conversational discovery assistant (Qwen 9B) asking clarifying questions, drafting blueprints, and enforcing explicit user approval gating.<br>`RequestGateway`: Input validation, prompt sanitization, security checks, and task category inference. |
+| **Interactive Gateway** | `src/gateway/` | `InteractiveSession`: Conversational discovery assistant (Groq Llama 3.3 70B / Qwen 9B) asking clarifying questions, drafting blueprints, and enforcing explicit user approval gating.<br>`RequestGateway`: Input validation, prompt sanitization, security checks, and task category inference. |
 | **Memory & Storage** | `src/memory/` | `StateDatabase`: SQLite backend with composite primary keys and ACID guarantees.<br>`WorkingMemory`: Task DAG state machine (`PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILED`).<br>`ProjectMemory`: File structure caching with SHA-256 staleness checking.<br>`ExecutionHistory`: Comprehensive tool audit log.<br>`ContextRetriever`: Assembles bounded context windows per subtask. |
-| **Planner** | `src/planner/smart_planner.py` | Prompts Qwen 9B with current workspace context to generate a structured dependency DAG (`List[TaskNode]`) formatted in strict JSON. |
+| **Planner** | `src/planner/smart_planner.py` | Prompts primary coding brain (Groq / Qwen 9B) with current workspace context to generate a structured dependency DAG (`List[TaskNode]`) formatted in strict JSON. |
 | **Neural Router** | `src/router/laya_engine.py` | Evaluates task titles and criteria against worker semantic profiles using Convai Laya typed decisions (~29ms). Zero Python keyword bypasses. |
-| **Workers** | `src/workers/` | `DeterministicWorker`: Ponytail principle implementation for test runs, AST linting, and git inspection.<br>`FastWorker`: Qwen 2B (~128 tok/s) for minor transforms.<br>`CoderWorker`: Qwen 9B multi-turn ReAct loop (up to 8 iterations) with tool-calling JSON protocol. |
+| **Workers** | `src/workers/` | `DeterministicWorker`: Ponytail principle implementation for test runs, AST linting, and git inspection.<br>`FastWorker`: Qwen 2B (~128 tok/s) for minor transforms.<br>`CoderWorker`: Groq Llama 3.3 70B / Qwen 9B multi-turn ReAct loop (up to 8 iterations) with tool-calling JSON protocol. |
 | **Tools & Permissions** | `src/tools/` | `ToolRegistry`: Manages `read_file`, `write_file`, `patch_file`, `list_dir`, `run_command`, `run_tests`, `run_lint`, `git_status`, `git_diff`, `regex_search`, `symbol_search`.<br>`PermissionGate`: Tiers actions (`SAFE_READ`, `WORKSPACE_WRITE`, `DANGEROUS_SYSTEM`) with approval modes. |
-| **Verification Gate** | `src/verifier/verification_layer.py` | Two-tier gate: (1) Deterministic AST & unit test execution, and (2) Cognitive code review with Qwen 9B analyzing targeted diffs and created project files. |
+| **Verification Gate** | `src/verifier/verification_layer.py` | Two-tier gate: (1) Deterministic AST & unit test execution, and (2) Cognitive code review with Groq Llama 3.3 70B / Qwen 9B analyzing targeted diffs and created project files. |
 | **Orchestrator** | `src/orchestrator/orchestrator.py` | State machine driver owning the full lifecycle, managing retry escalation to `coder_worker_9b`, logging traces, and computing final execution summaries. |
 | **CLI Studio** | `cli.py` | Rich terminal interface supporting interactive architectural chat, one-shot autonomous execution, and `--health` infrastructure inspection. |
 
@@ -119,7 +121,31 @@ graph LR
 
 ---
 
-## 5. Entry Points and Execution Flow
+## 6. Gravitas Reliability Runtime
+
+NIKKI embeds the Gravitas reliability protocol into its core execution loop to prevent model hallucinations, circular retry loops, ungrounded writes, and false claims of success:
+
+### The 6 Invariants Enforced at Runtime:
+1. **Invariant 1: Ground Before Mutating (Scoped Reconnaissance)**
+   - Before any file is modified via `write_file` or `patch_file`, NIKKI verifies that the file has been read in the current session and that its current on-disk SHA-256 hash matches the recorded read.
+   - Prevents blind overwrites and acting on assumed or obsolete file state.
+2. **Invariant 2: Stay in Declared Scope (Scope Boundary Enforcement)**
+   - When a `TaskContract` defines `allowed_write_scope`, any file write or patch outside that whitelist is blocked before reaching the filesystem.
+3. **Invariant 3: Completion Needs Evidence (Evidence-Backed Verification)**
+   - Any validator pass recorded prior to a file mutation is automatically invalidated and marked `STALE`.
+   - Task completion requires fresh post-mutation proof from an actual validator (test runner, linter, or compiler).
+4. **Invariant 4: Never Exact-Retry a Failure (Anti-Loop Circuit Breaker)**
+   - All failures are fingerprinted `(task_id, action, target, error)` and logged in `FailureLedger`.
+   - The `CircuitBreaker` blocks identical retries, forcing root-cause diagnosis or strategy mutation. Repeated failures trip the circuit breaker and escalate to human review or replanning.
+5. **Invariant 5: Satisfy the Contract (Requirement Tracking Ledger)**
+   - Acceptance criteria are tracked in a machine-readable matrix (`PENDING`, `SUPPORTED`, `PASS`, `FAIL`).
+6. **Invariant 6: Honest Verification Reporting (Say What You Can't Verify)**
+   - Every verification output concludes with an unambiguous verdict:
+     `VERDICT: PASS` or `VERDICT: FAIL -- [specific reason and failing output]`.
+
+---
+
+## 7. Entry Points and Execution Flow
 
 ### 1. Interactive Discovery Studio (Default)
 ```bash
@@ -146,3 +172,25 @@ python cli.py --health
 - Verifies `qwen3.5:9b` and `qwen3.5:2b` model availability.
 - Measures Laya FP16 decision latency on `cuda:0`.
 - Measures total VRAM consumption via PyTorch CUDA.
+
+---
+
+## 8. Animated Mascot Terminal UI & OpenCode-Inspired HUD
+
+NIKKI features a minimal, high-contrast Terminal UI modeled after modern developer TUIs (OpenCode aesthetic) using TrueColor Unicode half-block pixel art (`▀`, `▄`, `█`) via `rich`—guaranteeing strict 1-column monospace alignment with zero wide-emoji drift across Windows Terminal, PowerShell, and Unix TTYs.
+
+### TrueColor Pixel Mascot (`32×26` Resolution)
+- **Sprout:** Two-leaf lime-green pixel sprout on top of Nikki's head, pulsing and shimmering during cognitive cycles.
+- **Headphones:** Dark over-ear headphones with metallic rims and crisp white pixel accents.
+- **Potato Face & Expressions:** Golden-tan shaded potato silhouette with rosy pink cheeks, happy arcs, blinking frames, focused coding eyes, and joyful success glints.
+- **Attire & Laptop:** Dark charcoal hoodie with pixel `N` sleeve emblem and angled slate laptop displaying pixel `</>` that glows mint/cyan/amber during execution.
+- **Terminal Speech Bubble:** Floating dark pixel speech bubble displaying `>_` in rest state, pulsing mint dots while thinking, and a mint checkmark `✓` upon verification.
+
+### Interactive States & Lifecycle
+| Mascot State | Invocation Point | Visual Behavior & Terminal Display |
+|---|---|---|
+| `SITTING` | REPL Welcome Card | Resting pixel pose alongside minimalist `nikki v1.3` studio card (`brain`, `router`, `guard`, `cwd`, command hints). |
+| `THINKING` | Message Processing | 4 FPS non-blocking animation: blinking eyes, glowing sprout tips, cycling bubble pulse, and braille spinner (`⠋ Thinking`). |
+| `WORKING` | Autonomous Execution | Animated typing paws and glowing laptop `</>` coupled with a clean activity timeline (`✓`/`●`/`✗`), tool badge pill, target path, elapsed timer, and footer telemetry. |
+| `SUCCESS` | Verification Passing | Joyful pixel pose with mint `✓` bubble alongside clean completion metrics and formatted Markdown execution report. |
+
